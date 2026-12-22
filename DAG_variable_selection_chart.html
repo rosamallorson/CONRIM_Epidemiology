@@ -1,0 +1,100 @@
+<!doctype html><html><head><meta charset='utf-8'><title>Variable selection for DAGs</title><style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;margin:0;background:#f4f6f8;color:#1f2933}
+.wrap{max-width:1250px;margin:0 auto;padding:28px}
+h1{margin:0 0 4px;font-size:28px} .sub{color:#52606d;margin-bottom:20px}
+.goal{background:#1f3a5f;color:#fff;border-radius:12px;padding:18px 24px;display:flex;gap:30px;flex-wrap:wrap;align-items:center}
+.goal h2{margin:0;font-size:20px} .goal .col{flex:1;min-width:240px}
+.inc{color:#9be7b0;font-weight:700} .exc{color:#ffb3b3;font-weight:700}
+.dags{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}
+.card{background:#fff;border-radius:12px;padding:16px 20px;box-shadow:0 1px 4px #0002}
+.card h3{margin:0 0 8px;font-size:17px}
+.card ul{margin:0;padding-left:18px;line-height:1.6}
+.card.sarah{border-top:6px solid #7b4fc9} .card.jess{border-top:6px solid #d9480f}
+.legend{display:flex;gap:14px;margin:18px 0 8px;flex-wrap:wrap;font-size:14px}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px #0002;font-size:13.5px}
+th{background:#323f4b;color:#fff;text-align:left;padding:10px}
+td{padding:8px 10px;border-bottom:1px solid #e4e7eb;vertical-align:top}
+td.mono{font-family:Menlo,monospace;font-size:12px}
+tr.short td:first-child{border-left:6px solid #2f80ed} tr.follow td:first-child{border-left:6px solid #f2994a} tr.both td:first-child{border-left:6px solid #27ae60}
+tr.short{background:#eef5ff} tr.follow{background:#fff3e6} tr.both{background:#e8f7ee}
+tr.flag td{border-bottom:2px solid #bbb}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.pill.short{background:#2f80ed} .pill.follow{background:#f2994a} .pill.both{background:#27ae60} .pill.missing{background:#c0392b} .pill.unk{background:#7b8794}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;color:#fff;margin:1px 0}
+.tag.sarah{background:#7b4fc9} .tag.jess{background:#d9480f}
+.why{font-size:12.5px;color:#323f4b;margin:2px 0 4px}
+.warn{background:#fdecea;border-left:6px solid #c0392b;padding:10px 14px;border-radius:6px;margin-top:10px;font-weight:600}
+h2.sec{margin:26px 0 8px;font-size:20px}
+</style></head><body><div class='wrap'>
+<h1>Variable selection for the DAGs</h1><div class='sub'>Short form vs. follow-up form data, with suggested covariates by reviewer</div>
+<div class='goal'><div class='col'><h2>Goal</h2><div style='margin-top:6px'>Build DAGs to choose adjustment variables.</div></div>
+<div class='col'><span class='inc'>Include:</span> confounders, strong outcome predictors</div>
+<div class='col'><span class='exc'>Exclude:</span> mediators, colliders</div></div>
+<div class='dags'>
+<div class='card sarah'><h3>DAG for 28-day mortality</h3><div class='why'>Variables Sarah commented to include (if on the DAG):</div><ul>
+<li>Birthweight (<code>weight</code>)</li><li>Gestational age (<code>hh_monthspregnant</code>, <code>dob</code>, <code>birthterm</code>)</li>
+<li>Maternal age (not in data)</li><li>Parity (not in data)</li><li>Birth spacing (not in data)</li></ul>
+<div class='warn'>Note: Sarah's maternal age, parity, and birth spacing are not in the data.</div></div>
+<div class='card jess'><h3>DAG for infant infection symptoms</h3><div class='why'>Variables Jessica commented to include (if on the DAG):</div><ul>
+<li>Adequate maternal folate levels (<code>folic_uptake</code>, <code>folic_before</code>, <code>folic_howlong</code>)</li>
+<li>Preterm birth (<code>birthterm</code>)</li></ul></div></div>
+<h2 class='sec'>Variables of interest by data source</h2>
+<div class='legend'><span class='pill short'>Short form only</span><span class='pill follow'>Follow-up only</span><span class='pill both'>Both forms</span><span class='pill missing'>Not in data</span><span class='tag sarah'>Sarah</span><span class='tag jess'>Jessica</span></div>
+<table><tr><th style='width:34%'>Variable of interest</th><th style='width:22%'>Variable name(s)</th><th style='width:12%'>Collected in</th><th>Suggested by / reasoning / DAG</th></tr>
+<tr class='both'><td>Date of survey</td><td class='mono'>survey_date, vht_survey_date (short); survey_date, fdate (follow-up)</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Village ID</td><td class='mono'>village_id_selected (short); village_id (follow-up)</td><td><span class='pill both'>Both forms</span></td><td><div class='why'>Variable names differ between forms</div></td></tr>
+<tr class='short'><td>Participant location (district, subcounty, parish, village)</td><td class='mono'>participant_district, participant_subcounty, participant_parish, participant_village</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='follow'><td>Infant age at follow-up (days old)</td><td class='mono'>age_at_followup</td><td><span class='pill follow'>Follow-up only</span></td><td></td></tr>
+<tr class='short flag'><td>Household months pregnant</td><td class='mono'>hh_monthspregnant</td><td><span class='pill short'>Short form only</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Gestational age (with dob, birthterm)</div></td></tr>
+<tr class='short'><td>Household newborn</td><td class='mono'>hh_newborn</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Number of babies: one, more than one</td><td class='mono'>hh_twins</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='both'><td>Mortality (initial)</td><td class='mono'>alive</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both flag'><td>Date of birth</td><td class='mono'>dob</td><td><span class='pill both'>Both forms</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Gestational age (with hh_monthspregnant, birthterm)</div></td></tr>
+<tr class='both'><td>Date of death</td><td class='mono'>dod</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Suspected cause of death: stillbirth, prematurity, birth asphyxia, infection, birth defect, other</td><td class='mono'>causeofdeath, causeofdeath_other</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Where baby died: home, health centre, hospital, other</td><td class='mono'>deathplace, deathplace_other</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Health facility where died</td><td class='mono'>deathfacility</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='short'><td>Sex</td><td class='mono'>sex</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short flag'><td>Birthweight</td><td class='mono'>weight</td><td><span class='pill short'>Short form only</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Birthweight</div></td></tr>
+<tr class='short'><td>Birth place: home, health centre, hospital, private hospital/clinic, roadside/on the way, TBA, other</td><td class='mono'>birthplace, birthplace_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Where baby was born (facility)</td><td class='mono'>birth_facility</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Mode of delivery: normal, caesarean section</td><td class='mono'>delivery_mode</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short flag'><td>Premature baby: term, preterm, don't know</td><td class='mono'>birthterm</td><td><span class='pill short'>Short form only</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Gestational age (with hh_monthspregnant, dob)</div><span class='tag jess'>Jessica &middot; Infant infection symptoms DAG</span><div class='why'>Preterm birth</div></td></tr>
+<tr class='short'><td>Cord care: water, saline water, alcohol/spirits, oil/petroleum jelly, baby powder, honey, umbi-gel, saliva, ash/soot, ghee, herbs, papyrus reeds, cow/animal dung, other</td><td class='mono'>cordcare, cordcare_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='both'><td>Baby sick</td><td class='mono'>sick_infant</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Baby symptoms: temperature, breathing, feeding, chest in-drawing, convulsions, fontanelle, stimulation required, no movement, skin pustules, umbilical stump, eyes, crying, other</td><td class='mono'>infant_symptoms, infant_symptoms_other</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Symptom start date</td><td class='mono'>symptom_start_date</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='both'><td>Baby taken or referred to health centre; which facility</td><td class='mono'>past_referral, past_referral_facility (short); past_referral, past_referral_facility (follow-up)</td><td><span class='pill both'>Both forms</span></td><td></td></tr>
+<tr class='short'><td>Child requires referral to health centre now; which facility</td><td class='mono'>referral_now, referral_now_facility</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Head swellings; abnormally small head; swellings on back</td><td class='mono'>encephalocele, microcephaly, backswellings</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short flag'><td>Folic acid supplement; timing (before, during); duration before pregnancy (&lt;3 months, &gt;3 months, don't know)</td><td class='mono'>folic_uptake, folic_before, folic_howlong</td><td><span class='pill short'>Short form only</span></td><td><span class='tag jess'>Jessica &middot; Infant infection symptoms DAG</span><div class='why'>Adequate maternal folate levels</div></td></tr>
+<tr class='short'><td>Medicine given to baby</td><td class='mono'>antibiotics, antibiotics_name</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Eat or drink anything other than breast milk</td><td class='mono'>breastmilk, eat_drink</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Traditional newborn practices: herbal bath, therapeutic cuts, herbs by mouth, smearing herbs/substances, false teeth extraction, other</td><td class='mono'>practices, practices_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Traditional practices to this child</td><td class='mono'>childpractices, statepractices, statepractices_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Water source, rainy season: tap, shallow well, borehole, protected/unprotected well or spring, harvested rain water, other</td><td class='mono'>watersrc_rainy, watersrc_rainy_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Water source, dry season: same options</td><td class='mono'>watersrc_dry, watersrc_dry_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>When wash hands: before eating, before handling baby, before feeding baby</td><td class='mono'>handwash_when</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>What used to wash hands: water, soap/water, alcohol gel</td><td class='mono'>handwash</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Latrine/toilet at home</td><td class='mono'>latrine</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+<tr class='short'><td>Animals routinely kept at home: poultry, cows, goats, pigs, dogs, rabbits, other</td><td class='mono'>animals, animals_other</td><td><span class='pill short'>Short form only</span></td><td></td></tr>
+</table>
+<h2 class='sec'>Suggested variables not in the data</h2>
+<table><tr><th style='width:34%'>Variable</th><th style='width:22%'>Variable name</th><th style='width:12%'>Status</th><th>Suggested by / reasoning / DAG</th></tr><tr class='flag'><td>Maternal age</td><td class='mono'>not in data</td><td><span class='pill missing'>Not in data</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Maternal age</div></td></tr>
+<tr class='flag'><td>Parity</td><td class='mono'>not in data</td><td><span class='pill missing'>Not in data</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Parity</div></td></tr>
+<tr class='flag'><td>Birth spacing</td><td class='mono'>not in data</td><td><span class='pill missing'>Not in data</span></td><td><span class='tag sarah'>Sarah &middot; 28-day mortality DAG</span><div class='why'>Birth spacing</div></td></tr>
+</table>
+<h2 class='sec'>Information in CONRIMSHORTFRM and CONRIMFOLLOW not included in the chart</h2>
+<table><tr><th style='width:24%'>Category</th><th>What is in the Excel files</th><th style='width:16%'>Found in</th></tr>
+<tr><td>Study identifiers and system fields</td><td>Participant study number (<code>participant_number</code>), auto-generated study ID (<code>study_number</code>), auto ID time (<code>autoIDTime</code>), audit log (<code>audit</code>); follow-up: surveillance UUID (<code>surveillance_uuid</code>), VHT code (<code>vht_id</code>)</td><td>Both / each form</td></tr>
+<tr><td>Survey timing and GPS</td><td>Survey start time (<code>survey_start</code>), survey end time (<code>survey_end</code>), survey GPS location (<code>start_geopoint</code>), end GPS location (<code>end_geopoint</code>)</td><td>Both (times); short form (GPS)</td></tr>
+<tr><td>VHT information</td><td>VHT name, selected or typed (<code>vht_code</code>; names read from external file VHTname.csv); VHT feedback yes/no (<code>vht_feedback</code>); VHT feedback text (<code>vht_notes</code>)</td><td>Short form</td></tr>
+<tr><td>Respondent contact details</td><td>Parent/guardian phone number (<code>participant_phone</code>), alternative phone number (<code>participant_altphone1</code>), other phone number (<code>participant_altphone2</code>); short form: directions/home address (<code>participant_homeaddress</code>)</td><td>Both (phones); short form (address)</td></tr>
+<tr><td>Household pregnancy screening</td><td>Is anyone in this household currently pregnant? (<code>hh_pregnant</code>); instruction note to fill out a separate survey for each newborn (<code>reminder</code>)</td><td>Short form</td></tr>
+<tr><td>Informed consent</td><td>Consent to participate: No, Yes - signed on phone, Yes - picture of signature (<code>consent</code>); consent GPS (<code>consent_geopoint</code>); signature image (<code>consent_signed_image</code>); verbal consent audio (<code>consent_verbal</code>); photo of participant card (<code>consent_camera</code>); consent date (<code>consent_date</code>); card barcode (<code>consent_barcode</code>); card number, manual entry (<code>consent_card_number</code>); reason for no consent (<code>noconsent_reason</code>)</td><td>Short form</td></tr>
+<tr><td>Follow-up method and notes</td><td>Type of follow-up: Phone, Visit, VHT feedback, Unreachable (<code>followup_method</code>); any additional information (<code>followup_notes</code>); unused patient status list: Normal, Sick, Very sick, Died, Don't know (defined in the choices sheet but not asked)</td><td>Follow-up</td></tr>
+<tr><td>Closing notes</td><td>End-of-survey thank-you note (<code>conclude</code>)</td><td>Both</td></tr>
+<tr><td>Answer choices not shown on the chart</td><td>Cause of death: Don't know; Symptoms: the chart uses grouped labels (temperature, feeding, umbilical stump, eyes), so the separate options for high vs cold body temperature, poor feeding vs not feeding at all, redness vs pus at the umbilical stump, and yellowing of skin and eyes are not spelled out; Cord care: Nothing; Traditional newborn practices: None; Animals kept: None of the above; Don't know option on the follow-up question on whether the baby is alive</td><td>Both / short form</td></tr>
+<tr><td>Complete geographic lists</td><td>Names of all 2 districts, 9 subcounties/divisions, 60 parishes and 405 villages with village IDs (<code>district</code>, <code>subcounty_list</code>, <code>parish_list</code>, <code>village_list</code>); the chart only lists the variable names. Village IDs 149 and 150 are named Mpumwire Nawaguma A/B on the short form and Mpumwire Bugumira A/B on the follow-up</td><td>Both</td></tr>
+</table>
+</div></body></html>
