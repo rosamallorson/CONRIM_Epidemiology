@@ -1,13 +1,14 @@
 ### Rendered HTML Reports
-* [01 - Stillbirth, Mortality, WASH in Busoga (26-11-15)](https://github.io)
-* [01 - WASH Stillbirth & NMR Report](https://github.io)
-* [02 - WASH Firth Models Report](https://github.io)
-* [02 - WASH Firth Models Report (No Twins)](https://github.io)
-* [03 - WASH Animals Interaction](https://github.io)
-* [03 - WASH Latrine & Soap Interaction Explained](https://github.io)
-* [04 - DAG Variable Selection Chart](https://github.io)
-* [04 - DAGs: 28-Day Mortality and Infection Symptoms](https://github.io)
-* [05 - CONRIM Wealth Mortality Summary](https://github.io)
+### Rendered HTML Reports
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
+* https://github.io
 
 # CONRIM_Epidemiology
 
