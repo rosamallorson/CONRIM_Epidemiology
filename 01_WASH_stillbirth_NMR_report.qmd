@@ -116,6 +116,48 @@ n_sb_wash_answers  <- sum(births_wash$stillbirth == 1 & !is.na(births_wash$has_l
 n_shallow          <- sum(nmr_wash_cats$dry_water == "Shallowwell", na.rm = TRUE)
 n_unprotected_dry  <- sum(nmr_wash$protected_water_dry == "No", na.rm = TRUE)
 sex_row            <- filter(or_env$or_comparison, str_detect(label, "infant_sex"))
+
+# Water-source wording is read from the fitted models, so it follows the reference group
+src_name <- c(Borehole = "borehole", Tapwater = "tap water", Tap_water = "tap water",
+              Harvestedrain_water = "harvested rainwater", Harvested_rainwater = "harvested rainwater",
+              Protectedwell = "protected well", Protected_spring = "protected spring",
+              Shallowwell = "shallow well", Shallow_well = "shallow well",
+              unprotectedwell = "unprotected well", unprotected_well = "unprotected well")
+ref_of <- function(var) {
+  lab <- or_env$or_nmr_cat$label[or_env$or_nmr_cat$variable == var][1]
+  sub(".*\\(vs\\. (.*)\\)$", "\\1", lab)
+}
+dry_ref   <- ref_of("dry_water")
+rainy_ref <- ref_of("rainy_water")
+dry_ref_name   <- unname(src_name[dry_ref])
+rainy_ref_name <- unname(src_name[rainy_ref])
+water_ref_txt <- if (identical(src_name[[rainy_ref]], src_name[[dry_ref]])) paste(src_name[[dry_ref]], "in both seasons") else paste0(src_name[[rainy_ref]], " in the rainy season and ", src_name[[dry_ref]], " in the dry season")
+dry_rows <- filter(or_env$or_nmr_cat, variable == "dry_water")
+dry_lowest <- if (all(dry_rows$or_est > 1)) dry_ref else dry_rows$level[which.min(dry_rows$or_est)]
+dry_lowest_name <- unname(src_name[dry_lowest])
+dry_or <- function(lvl) nmr_or_txt(or_env$or_nmr_cat, "dry_water", lvl)
+dry_lowest_sentence <- if (dry_lowest == dry_ref) {
+  sprintf("%s users (the reference group) had the lowest observed odds of neonatal death among dry-season sources (the point estimates for all other sources are above 1).", str_to_sentence(dry_ref_name))
+} else {
+  others_above <- all(dry_rows$or_est[dry_rows$level != dry_lowest] > 1)
+  sprintf("%s users had the lowest observed odds of neonatal death among dry-season sources (%s relative to %s%s).",
+          str_to_sentence(dry_lowest_name), dry_or(dry_lowest), dry_ref_name,
+          if (others_above) "; the point estimates for all other sources are above 1" else "")
+}
+# Sources compared with the reference: those whose interval excludes 1 are named, the rest "did not differ clearly"
+dry_clear   <- dry_rows$level[dry_rows$conf.low > 1 | dry_rows$conf.high < 1]
+dry_unclear <- setdiff(intersect(c("Borehole", "Tapwater", "Protectedwell"), c(dry_rows$level)), dry_clear)
+dry_unclear_txt <- {
+  # the lowest source already has its odds ratio in the first sentence
+  items <- ifelse(dry_unclear == dry_lowest, unname(src_name[dry_unclear]),
+                  sprintf("%s (%s)", src_name[dry_unclear], vapply(dry_unclear, dry_or, "")))
+  if (length(items) > 1) paste(items, collapse = " and ") else items
+}
+dry_clear_txt <- {
+  items <- sprintf("%s had %s", src_name[intersect(c("Shallowwell", "Harvestedrain_water"), dry_clear)],
+                   vapply(intersect(c("Shallowwell", "Harvestedrain_water"), dry_clear), dry_or, ""))
+  paste(items, collapse = " and ")
+}
 ```
 
 ```{r}
@@ -137,6 +179,7 @@ rate_forest <- function(d, xlab, ref_line = NULL, color = "#1F78B4") {
     theme_minimal(base_size = 12) +
     theme(
       panel.grid.minor = element_blank(),
+      axis.text.y      = element_text(colour = "black"),
       strip.text.y     = element_text(angle = 0, face = "bold", hjust = 0),
       strip.background = element_rect(fill = "#F0F4F8", color = NA),
       panel.spacing.y  = unit(0.5, "lines")
@@ -156,7 +199,7 @@ rate_forest <- function(d, xlab, ref_line = NULL, color = "#1F78B4") {
 - **True neonatal mortality rate (NMR):** `{r} nmr_rate` among `{r} fmt_n(n_live)` live births with a known 28-day outcome (`{r} n_deaths` deaths). An earlier figure of `{r} combined_rate` per 1,000 counted stillbirths as neonatal deaths and is not an NMR.
 - **Folic acid:** both outcomes were higher without folic acid in pregnancy. Stillbirth: `{r} sb_grp("folic", "No")` without vs. `{r} sb_grp("folic", "Yes")` with. NMR: `{r} folic_nmr_grp("No")` without vs. `{r} folic_nmr_grp("Yes")` with.
 - **Household sanitation and handwashing:** the NMR was much higher without a latrine (`{r} nmr_grp("has_latrine", "No")` vs. `{r} nmr_grp("has_latrine", "Yes")`) and without soap or sanitiser (`{r} nmr_grp("handwash_soap", "No")` vs. `{r} nmr_grp("handwash_soap", "Yes")`).
-- **Dry-season water:** borehole users had the lowest odds of neonatal death; relative to borehole, shallow well had `{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Shallowwell")`.
+- **Dry-season water:** `{r} dry_lowest_name` users had the lowest odds of neonatal death; relative to `{r} dry_ref_name`, shallow well had `{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Shallowwell")`.
 - **Caution:** these are unadjusted, exploratory associations from small groups, and only `{r} n_deaths_latrine` of `{r} n_deaths` neonatal deaths have WASH answers.
 
 # Data and populations
@@ -251,7 +294,8 @@ ggplot(folic_df, aes(x = rate, y = label)) +
   scale_x_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
   labs(x = "Rate per 1,000 (95% Wilson CI)", y = NULL) +
   theme_minimal(base_size = 12) +
-  theme(panel.grid.minor = element_blank(), strip.text = element_text(face = "bold"))
+  theme(panel.grid.minor = element_blank(), axis.text.y = element_text(colour = "black"),
+        strip.text = element_text(face = "bold"))
 ```
 
 ## Folic acid: what the data show
@@ -324,7 +368,7 @@ Handwashing with water only had higher odds than soap (`{r} nmr_or_txt(or_env$or
 
 # Water source
 
-## Dry season: borehole as the reference
+## Dry season: `{r} dry_ref_name` as the reference
 
 ```{r}
 #| label: fig-water-source
@@ -348,7 +392,7 @@ forest_table_plot(
 
 ## What the dry-season result says
 
-Borehole users had the lowest observed odds of neonatal death among dry-season sources (the point estimates for all other sources are above 1). Relative to borehole, shallow well had `{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Shallowwell")` and harvested rainwater had `{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Harvestedrain_water")`, while tap water (`{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Tapwater")`) and protected well (`{r} nmr_or_txt(or_env$or_nmr_cat, "dry_water", "Protectedwell")`) did not differ clearly from borehole.
+`{r} dry_lowest_sentence` Relative to `{r} dry_ref_name`, `{r} dry_clear_txt`, while `{r} dry_unclear_txt` did not differ clearly from `{r} dry_ref_name`.
 
 Grouped as protected versus unprotected sources, protected dry-season water had `{r} nmr_or_txt(or_env$or_nmr_bin, "protected_water_dry", "Yes")`. The "unprotected" group is mostly shallow wells (`{r} n_shallow` of `{r} n_unprotected_dry` infants), so that binary result largely reflects shallow wells (`{r} nmr_grp("protected_water_dry", "No")` in the unprotected group).
 
@@ -401,8 +445,6 @@ Infant sex also moves slightly, from `{r} sex_row$sbd_or` to `{r} sex_row$nmr_or
 - **Unadjusted and uncorrected:** each association is univariate, about 30 comparisons were made without correction for multiple testing, and confounding by wealth, antenatal care or place of birth is possible.
 - **Blank answers:** folic acid was blank for `{r} n_blank_folic` births and the plurality question for `{r} fmt_n(n_blank_plurality)`; blanks are excluded from those comparisons.
 
-::: {.content-visible when-format="html"}
-
 # Appendix: full grouped odds-ratio plots
 
 ## Neonatal death by WASH domain
@@ -414,17 +456,6 @@ Infant sex also moves slightly, from `{r} sex_row$sbd_or` to `{r} sex_row$nmr_or
 #| fig-height: 9
 #| fig-alt: "Forest plot of Firth odds ratios for neonatal death for every WASH category, grouped by domain."
 or_env$p_nmr_or_grouped
-```
-
-## Stillbirth-or-death vs. neonatal death by WASH domain
-
-```{r}
-#| label: fig-appendix-compare-grouped
-#| echo: false
-#| fig-width: 10
-#| fig-height: 9
-#| fig-alt: "Forest plot comparing Firth odds ratios for the two outcomes for every WASH category, grouped by domain."
-or_env$p_or_compare_grouped
 ```
 
 ## Stillbirth Firth odds ratios
@@ -442,8 +473,6 @@ sb_env$sb_or %>%
   ) %>%
   kable(align = c("l", "l", "l", "r", "r"))
 ```
-
-:::
 
 # Methods
 
@@ -470,7 +499,7 @@ Household WASH questions were recoded into yes/no variables: latrine; anything g
 
 - **Rates:** per 1,000 with 95% Wilson score confidence intervals.
 - **Odds ratios:** univariate logistic regression for each exposure, fitted with Firth's penalized likelihood (`logistf`), with profile-penalized-likelihood confidence intervals and penalized likelihood-ratio p-values. Firth regression was used because of sparse cells and zero-event groups.
-- **Reference groups:** "No" for yes/no variables, female for sex, otherwise the largest group. Groups with fewer than 10 infants were dropped.
+- **Reference groups:** "No" for yes/no variables, female for sex, otherwise the largest group (for water source, `{r} water_ref_txt`). Groups with fewer than 10 infants were dropped.
 - **Plots:** odds-ratio estimates whose intervals spanned more than a 1,000-fold range were treated as unestimable and omitted, and groups with no deaths are left out of the water-source plot.
 - **Not done:** no adjustment for confounding, no multivariable models and no correction for multiple comparisons.
 

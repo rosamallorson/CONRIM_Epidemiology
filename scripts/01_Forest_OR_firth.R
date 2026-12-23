@@ -111,8 +111,10 @@ compare_forest <- function(cmp, label_col = "label", facet_col = NULL, title, su
     theme_minimal(base_size = base_size) +
     theme(
       panel.grid.minor = element_blank(),
-      axis.text.y      = element_text(family = "mono", hjust = 0, size = rel(0.85)),
-      legend.position  = "bottom"
+      axis.text.y      = element_text(family = "mono", hjust = 0, size = rel(0.85), colour = "black"),
+      plot.title.position = "plot",
+      legend.position  = "bottom",
+      legend.location  = "plot"
     )
 
   if (!is.null(facet_col)) {
@@ -128,7 +130,7 @@ compare_forest <- function(cmp, label_col = "label", facet_col = NULL, title, su
 }
 
 p_or_compare <- compare_forest(
-  cmp_bin,
+  filter(cmp_bin, variable != "any_eat_drink"),
   title    = "Binary WASH Factors and Infant Sex: Neonatal Death vs. Stillbirth or Death",
   subtitle = "Univariate odds ratios (95% Firth CI) on log scale; stillbirths have no WASH answers"
 )

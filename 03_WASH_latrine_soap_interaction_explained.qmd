@@ -1,0 +1,176 @@
+---
+title: "Latrine and soap: interaction on neonatal mortality (with explanations)"
+execute:
+  echo: false
+  warning: false
+format:
+  html:
+    toc: true
+    embed-resources: true
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(knitr)
+invisible(capture.output(suppressMessages(source("scripts/Load_data.R"))))
+source("scripts/WASH_interaction_RERI.R")
+ci <- function(e, l, h, d = 2) sprintf(paste0("%.", d, "f (%.", d, "f to %.", d, "f)"), e, l, h)
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+```
+
+## Design and methods
+
+Cohort study of `{r} format(nrow(dat), big.mark = ",")` live births with complete latrine, soap, infant sex and folic acid data; `{r} sum(dat$y)` neonatal deaths within 28 days (`{r} pct(mean(dat$y))`).
+
+- **Effect measures:** the adjusted risk ratio (aRR) is the primary measure, from modified Poisson (robust variance) and log-binomial regression. The adjusted odds ratio (aOR) from logistic regression is shown for comparison. Because neonatal mortality is rare, the aOR approximates the aRR, except in the highest-risk group.
+- **Adjustment:** infant sex and folic acid in pregnancy. Each single-exposure model contains one WASH exposure; interaction models contain both.
+- **Coding:** exposures are the *absence* of a latrine and the *absence* of soap, with households that have both as the reference. This is the risk-factor direction, which keeps RERI interpretable.
+- **Interaction:** multiplicative = product term (ratio of RRs or ORs). Additive = RERI and attributable proportion (AP) from the four-category model, with delta-method 95% CIs.
+- No cluster identifier was available, so no clustering adjustment was made.
+- Survey data were downloaded from ODK Central at render time, so numbers can change as new survey data arrive.
+
+## Baseline risk and group risks
+
+Baseline (latrine and soap both present): crude `{r} pct(tab_base$crude)` (95% exact CI `{r} pct(tab_base$crude_lo)`–`{r} pct(tab_base$crude_hi)`), `{r} tab_base$deaths`/`{r} format(tab_base$n, big.mark = ",")`; adjusted standardized risk `{r} pct(tab_base$adj)` (`{r} pct(tab_base$adj_lo)`–`{r} pct(tab_base$adj_hi)`).
+
+```{r}
+tab_counts |>
+  mutate(group = recode(group, both_present = "Both present (reference)", no_latrine_only = "No latrine only",
+                        no_soap_only = "No soap only", neither = "Neither"),
+         risk = pct(risk)) |>
+  kable(col.names = c("Group", "Births", "Deaths", "Risk"))
+```
+
+The "neither" group has only `{r} tab_counts$n[tab_counts$group == "neither"]` births, so every estimate involving it is imprecise.
+
+## Single-exposure models
+
+```{r}
+tab_single |> mutate(`Estimate (95% CI)` = ci(est, lo, hi)) |>
+  select(Exposure = exposure, Model = model, `Estimate (95% CI)`) |>
+  kable(caption = "Reference: exposure present (latrine / soap). Estimates >1 mean higher risk when absent.")
+```
+
+## Joint model (four-category exposure)
+
+```{r}
+tab_joint |> mutate(`Estimate (95% CI)` = ci(est, lo, hi)) |>
+  select(Group = group, Model = model, `Estimate (95% CI)`) |>
+  kable(caption = "Reference: latrine and soap both present.")
+```
+
+## Interaction
+
+```{r}
+tab_mult |> mutate(`Ratio (95% CI)` = ci(est, lo, hi), p = sprintf("%.2f", p)) |>
+  select(Model = model, `Ratio (95% CI)`, p) |>
+  kable(caption = "Multiplicative interaction (product term).")
+```
+
+```{r}
+tab_reri |> mutate(RERI = ci(RERI, RERI_lo, RERI_hi, 1), p = sprintf("%.2f", RERI_p),
+                   AP = ci(AP, AP_lo, AP_hi)) |>
+  select(Model = model, `RERI (95% CI)` = RERI, p, `AP (95% CI)` = AP) |>
+  kable(caption = "Additive interaction. RERI > 0 means more than additive joint effect; AP is the share of risk in the doubly-exposed group due to the interaction.")
+```
+
+## Interpretation and caveats
+
+- Point estimates suggest synergy (joint aRR above both the multiplicative and additive expectations), but both interaction tests have CIs that include no interaction. A non-significant interaction is not evidence of its absence.
+- The estimate relies on `{r} tab_counts$deaths[tab_counts$group == "neither"]` deaths among `{r} tab_counts$n[tab_counts$group == "neither"]` births with neither exposure; consider Firth or exact methods as a sensitivity analysis.
+- aOR and aRR agree for single exposures; they diverge in the "neither" group where risk is high and the rare-outcome approximation fails. Prefer the aRR.
+- Twins/multiple birth was not adjusted for, per the specified model. WASH answers are missing for some births, which are excluded.
+
+## How to read this report
+
+```{r}
+#| label: explain-values
+pj <- function(grp, m = "pois") tab_joint |> filter(model == model_labels[[m]], group == grp)
+rr_lat <- pj("No latrine only")$est; rr_soap <- pj("No soap only")$est; rr_both <- pj("Neither")$est
+or_both <- pj("Neither", "lg")$est
+mult_p <- tab_mult |> filter(model == model_labels[["pois"]])
+reri_p <- tab_reri |> filter(model == model_labels[["pois"]])
+cnt <- function(g) tab_counts |> filter(group == g)
+```
+
+### Why both exposures are in the interaction models, and why "both present" is the reference
+
+An interaction asks whether the effect of one exposure depends on the other, so the model needs latrine and soap together. The single-exposure models (one WASH exposure plus sex and folic acid) only give each exposure's separate aRR.
+
+Both exposures are protective. If the reference were "neither", every RR would be below 1, and RERI would not be interpretable. RERI is defined as
+
+**RERI = RR~11~ − RR~10~ − RR~01~ + 1**,
+
+which assumes the exposures raise risk, so the additive baseline is "no extra risk". With protective RRs the additive expectation can fall below zero, which is impossible for a risk ratio. I therefore coded the exposures as the *absence* of a latrine and the *absence* of soap, with households that have both as the reference. All RRs are then above 1, and RERI > 0 means a joint effect larger than additive, RERI = 0 means no additive interaction, and RERI < 0 means less than additive. This is a recoding only; it does not change the data, and the multiplicative interaction is unchanged (the ratio of RRs simply inverts). It also makes the reference the large group (`{r} format(cnt("both_present")$n, big.mark = ",")` births), which gives a stable baseline risk.
+
+### What is in the joint model
+
+One model with a four-level exposure, adjusted for infant sex and folic acid (`y ~ group + sex + folic`):
+
+| Group | Births | Deaths |
+|---|---|---|
+| Both present (reference) | `{r} cnt("both_present")$n` | `{r} cnt("both_present")$deaths` |
+| No latrine only | `{r} cnt("no_latrine_only")$n` | `{r} cnt("no_latrine_only")$deaths` |
+| No soap only | `{r} cnt("no_soap_only")$n` | `{r} cnt("no_soap_only")$deaths` |
+| Neither | `{r} cnt("neither")$n` | `{r} cnt("neither")$deaths` |
+
+It yields three risk ratios against the reference: RR~10~ (no latrine only) = `{r} sprintf("%.2f", rr_lat)`, RR~01~ (no soap only) = `{r} sprintf("%.2f", rr_soap)`, and RR~11~ (neither) = `{r} sprintf("%.2f", rr_both)` (modified Poisson). This model supplies the baseline risk, the "having both" aRR and the RERI.
+
+### How the multiplicative and additive interactions were made
+
+**Multiplicative.** A second model adds a product term (`y ~ no_latrine * no_soap + sex + folic`). Its interaction coefficient, exponentiated, is the ratio of risk ratios RR~11~ / (RR~10~ × RR~01~). A value of 1 means the effects multiply with no interaction. Here the ratio is `{r} ci(mult_p$est, mult_p$lo, mult_p$hi)` (p = `{r} sprintf("%.2f", mult_p$p)`). The multiplicative expectation for the joint RR is `{r} sprintf("%.1f", rr_lat * rr_soap)` (the product of the two single RRs), compared with the observed `{r} sprintf("%.1f", rr_both)`.
+
+**Additive.** RERI is calculated from the three joint-model coefficients: RR~11~ − RR~10~ − RR~01~ + 1 = `{r} sprintf("%.1f", reri_p$RERI)` (95% CI `{r} sprintf("%.1f", reri_p$RERI_lo)` to `{r} sprintf("%.1f", reri_p$RERI_hi)`). It is the excess risk ratio beyond what simple addition of the two effects predicts. The CI uses the delta method, which propagates the uncertainty (and covariance) of the three coefficients through the formula. The attributable proportion, AP = RERI / RR~11~ = `{r} sprintf("%.2f", reri_p$AP)`, is the share of risk in the "neither" group due to the interaction itself. Its upper limit can exceed 1, which a real proportion cannot; this reflects the sparse "neither" cell and means the delta-method interval is a poor approximation here.
+
+### Why aOR and aRR agree for single exposures but diverge in the "neither" group
+
+The OR is [p~1~/(1 − p~1~)] / [p~0~/(1 − p~0~)] and the RR is p~1~/p~0~. When risks are small, (1 − p) is close to 1, so odds approximate risks and OR ≈ RR. Overall risk here is `{r} pct(mean(dat$y))`, and the single-exposure aORs and aRRs are close (see the single-exposure table).
+
+In the "neither" group the risk is about `{r} pct(cnt("neither")$risk)`, which is not rare. Then (1 − p) is well below 1, odds exaggerate risk, and the OR moves further from 1 than the RR: for that group the aRR is `{r} sprintf("%.1f", rr_both)` and the aOR is `{r} sprintf("%.1f", or_both)`. The rare-outcome approximation holds overall and in the groups with about 5% risk or less, but fails in this group. For this reason the aRR is the primary measure in a cohort study, and the OR-scale RERI should be treated as a comparison only. Because the "neither" group is small, estimates for it are imprecise on either scale.
+
+## Model specifications and the interaction ratio
+
+Notation: y = neonatal death; A = no latrine; B = no soap; g = log link (aRR; modified Poisson or log-binomial) or logit link (aOR; logistic). Subscripts give exposure status, so RR~10~ is no latrine only, RR~01~ is no soap only, and RR~11~ is neither, each relative to the reference (latrine and soap both present).
+
+### Multiplicative model (product term)
+
+```
+g(E[y]) = b0 + b1*A + b2*B + b3*(A x B) + b4*male + b5*folic
+```
+
+- exp(b1) = RR (or OR) for no latrine when soap is present
+- exp(b2) = RR (or OR) for no soap when a latrine is present
+- exp(b3) = RR~11~ / (RR~10~ × RR~01~), the multiplicative interaction; b3 = 0 means the effects multiply
+
+### Four-category model (used for RERI)
+
+```
+g(E[y]) = t0 + t10*I10 + t01*I01 + t11*I11 + b4*male + b5*folic
+```
+
+where I10 = no latrine only, I01 = no soap only, and I11 = neither. Then RR~ab~ = exp(t~ab~), and
+
+```
+RERI = exp(t11) - exp(t10) - exp(t01) + 1
+```
+
+The two models are reparameterisations of the same fit, because t11 = b1 + b2 + b3.
+
+### The interaction ratio
+
+Each OR (or RR) is relative to the reference group, where OR~00~ = 1.
+
+- OR for A when B = 0: odds(1,0) / odds(0,0) = OR~10~
+- OR for A when B = 1: odds(1,1) / odds(0,1) = OR~11~ / OR~01~
+
+Step 2: take their ratio.
+
+```
+(OR for A when B = 1) / (OR for A when B = 0)
+    = (OR11 / OR01) / OR10
+    = OR11 / (OR10 x OR01)
+```
+
+Link to the model coefficients: on the model scale, the effect of A is b1 when B = 0 and b1 + b3 when B = 1, so the ratio of the two effects is exp(b1 + b3) / exp(b1) = exp(b3). The same result holds with a log link for RRs, and the ratio is symmetric: swapping A and B gives the same number.

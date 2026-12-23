@@ -1,0 +1,188 @@
+---
+title: "WASH and neonatal mortality in Busoga: Firth logistic models (twins excluded)"
+format:
+  html:
+    toc: true
+    embed-resources: true
+---
+
+```{r}
+#| label: load-packages
+#| include: false
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(purrr)
+library(tibble)
+library(ggplot2)
+library(knitr)
+library(logistf)
+```
+
+```{r}
+#| label: load-data
+#| include: false
+# Quarto renders from the folder of this file (the CONRIM project folder).
+# scripts/Load_data.R loads the survey data with the busoga package and builds nmr_wash.
+invisible(capture.output(suppressMessages(source("scripts/Load_data.R"))))
+source("scripts/forest_helpers.R")
+
+# Run an analysis script in its own environment without echoing its console output or
+# re-printing its plot (the plot is shown below from the returned environment).
+run_script <- function(path) {
+  e <- new.env()
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  invisible(capture.output(suppressMessages(source(path, local = e))))
+  e
+}
+
+e_core <- run_script("scripts/Firth_adjusted_WASH_no_twins.R")
+e_sep  <- run_script("scripts/Firth_separate_WASH_no_twins.R")
+```
+
+```{r}
+#| label: report-values
+#| include: false
+# Values quoted in the narrative, taken from the fitted models so text matches the tables.
+core <- e_core$or_adjusted
+cv   <- function(lbl, col) core[[col]][core$label == lbl]
+f2   <- function(x) sprintf("%.2f", x)
+or_ci <- function(lbl) sprintf("%.2f, 95%% CI %.2f-%.2f",
+                               cv(lbl, "or_est_adj"), cv(lbl, "conf.low_adj"), cv(lbl, "conf.high_adj"))
+sv   <- function(lbl, model) f2(e_sep$results$or_est[e_sep$results$exposure == lbl & e_sep$results$model == model])
+pct  <- function(lbl) round(cv(lbl, "pct_change_or"))
+```
+
+# Summary
+
+This report is a version of the earlier WASH Firth report with the twins variable removed from the models. It contains only the two WASH models. The geography models are not included.
+
+- **Outcome:** neonatal death by day 28 among live births (stillbirths excluded). There are `{r} nrow(nmr_wash)` live births with `{r} sum(nmr_wash$neonatal_death_28d)` neonatal deaths.
+- **Method:** Firth penalized logistic regression with profile-likelihood 95% confidence intervals. Firth's penalty keeps estimates finite when events are rare.
+- **Sample:** each model section fits its models on one shared complete-case sample, so the odds ratios (ORs) are comparable within a section. Blank answers count as missing. Without twins in the models, the sample is `{r} nrow(e_core$model_df)` births with `{r} sum(e_core$model_df$y)` deaths.
+- **Covariates:** male infant sex is treated as an outcome predictor and folic acid uptake as a proxy confounder (for socioeconomic status or antenatal care access).
+
+The main points:
+
+1. In the mutually adjusted model, latrine, soap and dry-season protected water all stayed protective after adjustment.
+2. When each WASH exposure was fitted in its own model with only sex and folic acid as covariates, the ORs barely moved from the unadjusted values. The larger changes in the first model came from adjusting for the other WASH variables.
+3. The WASH features are positively associated with each other, but almost every household has all three, so the groups without each feature are small. The mutually adjusted estimates rest on few households and deaths and are imprecise.
+
+# Core adjusted WASH model
+
+One Firth model contains latrine, soap for handwashing and dry-season protected water, plus infant sex and folic acid uptake. Unadjusted ORs are fitted on the same complete-case sample (`{r} nrow(e_core$model_df)` births, `{r} sum(e_core$model_df$y)` deaths). The `crude_all` column is each exposure's unadjusted OR on all available data for that exposure.
+
+```{r}
+#| label: core-table
+e_core$or_table |>
+  select(Exposure = exposure, `Crude (all available)` = crude_all, Unadjusted = unadjusted,
+         `p (unadj.)` = p_unadjusted, Adjusted = adjusted, `p (adj.)` = p_adjusted,
+         `% change in OR` = pct_change_or) |>
+  kable(align = "lrrrrrr")
+```
+
+```{r}
+#| label: core-plot
+#| fig-width: 10
+#| fig-height: 6
+e_core$p_adj
+```
+
+Latrine, soap and protected water remain protective after adjustment, with confidence intervals that exclude 1. The ORs for latrine and protected water move about `{r} pct("Latrine")`% and `{r} pct("Protected water (dry season)")`% toward the null, and soap changes by about `{r} pct("Soap for handwashing")`%. Male sex is essentially unchanged and borderline (adjusted OR `{r} or_ci("Infant sex: Male")`). The folic acid OR is also essentially unchanged (adjusted OR `{r} or_ci("Folic acid in pregnancy")`).
+
+## Why the unadjusted latrine OR differs from the all-data value
+
+The unadjusted latrine OR on the complete-case sample (`{r} f2(cv("Latrine", "or_est_unadj"))`) differs slightly from the value on all births with a latrine answer (`{r} f2(cv("Latrine", "or_est_crude_all"))`, the "Crude (all available)" column of the table). The complete-case sample drops births with a missing WASH or covariate answer. It contains only `{r} sum(e_core$model_df$has_latrine == "No")` births without a latrine, with `{r} sum(e_core$model_df$y[e_core$model_df$has_latrine == "No"])` deaths, so the OR rests on few events.
+
+## Interpreting a mutually adjusted model
+
+The latrine OR in this model is the odds ratio for latrine versus none, holding the other four variables fixed. Whether that is a confounder-adjusted estimate depends on the role of each variable:
+
+- **Soap and protected water** are other WASH exposures, probably driven by shared upstream causes such as wealth, education or location. If they lie on the causal path from latrine to death, adjusting for them removes part of latrine's effect. The ORs therefore describe each exposure's association independent of the others, not its total effect. The coefficients for the other exposures should not be read as total effects (the "Table 2 fallacy").
+- **Sex** predicts death but is unlikely to cause latrine access, so it is not a confounder. Adjusting for it can improve precision. Strong outcome predictors can also shift a logistic OR through non-collapsibility, even without confounding.
+- **Folic acid** may be a confounder if it reflects socioeconomic status or antenatal care access.
+- Wealth, maternal education, parity, antenatal visits and place of delivery are not in this model, so residual confounding is likely.
+
+# Separate adjusted WASH models
+
+To avoid adjusting WASH exposures for each other, three separate Firth models were fitted. Each has one WASH exposure plus infant sex and folic acid. All use the same complete-case sample of `{r} nrow(e_sep$model_df)` births with `{r} sum(e_sep$model_df$y)` deaths (non-missing on all three WASH exposures and both covariates).
+
+```{r}
+#| label: separate-table
+e_sep$or_table |>
+  select(Exposure = exposure, `Unadjusted OR` = or_ci_Unadjusted, `p (unadj.)` = p.value_Unadjusted,
+         `Adjusted OR` = or_ci_Adjusted, `p (adj.)` = p.value_Adjusted) |>
+  kable(align = "lrrrr")
+```
+
+```{r}
+#| label: separate-plot
+#| fig-width: 10
+#| fig-height: 5
+e_sep$p_sep
+```
+
+Adjusting for sex and folic acid changes the ORs very little (for example, latrine `{r} sv("Latrine", "Unadjusted")` to `{r} sv("Latrine", "Adjusted")`, soap `{r} sv("Soap for handwashing", "Unadjusted")` to `{r} sv("Soap for handwashing", "Adjusted")`). In the mutually adjusted model, the ORs for latrine, soap and water moved to about `{r} f2(cv("Latrine", "or_est_adj"))`, `{r} f2(cv("Soap for handwashing", "or_est_adj"))` and `{r} f2(cv("Protected water (dry season)", "or_est_adj"))`. That shift therefore appears to come from adjusting for the other WASH variables, not from sex or folic acid. This is an inference from comparing two models, not a direct test.
+
+# Overlap between the WASH variables
+
+A statement was considered that the three WASH variables confound each other strongly, because households with clean water are much more likely to also have soap and a latrine. The cross-tabs and correlations below, on births with all three WASH answers, show positive but modest associations, with very few households lacking each feature.
+
+```{r}
+#| label: wash-overlap
+w <- nmr_wash |>
+  select(has_latrine, handwash_soap, protected_water_dry) |>
+  drop_na()
+x <- sapply(w, \(v) as.integer(v == "Yes"))
+pair_or <- function(a, b) {
+  t <- table(a, b)
+  unname((t["Yes", "Yes"] * t["No", "No"]) / (t["Yes", "No"] * t["No", "Yes"]))
+}
+or_lat_water  <- pair_or(w$has_latrine, w$protected_water_dry)
+or_lat_soap   <- pair_or(w$has_latrine, w$handwash_soap)
+or_soap_water <- pair_or(w$handwash_soap, w$protected_water_dry)
+```
+
+Of `{r} nrow(w)` live births with all three answered, `{r} round(100 * mean(x[, "has_latrine"]), 1)`% have a latrine, `{r} round(100 * mean(x[, "handwash_soap"]), 1)`% have soap and `{r} round(100 * mean(x[, "protected_water_dry"]), 1)`% have protected water in the dry season.
+
+```{r}
+#| label: wash-crosstabs
+bind_rows(
+  count(w, `Variable 1` = "Latrine", `Variable 2` = "Soap", v1 = has_latrine, v2 = handwash_soap),
+  count(w, `Variable 1` = "Latrine", `Variable 2` = "Protected water", v1 = has_latrine, v2 = protected_water_dry),
+  count(w, `Variable 1` = "Soap", `Variable 2` = "Protected water", v1 = handwash_soap, v2 = protected_water_dry)
+) |>
+  rename(`Variable 1 answer` = v1, `Variable 2 answer` = v2) |>
+  kable(align = "llllr")
+```
+
+```{r}
+#| label: wash-correlations
+r <- round(cor(x), 2)
+dimnames(r) <- list(c("Latrine", "Soap", "Protected water"), c("Latrine", "Soap", "Protected water"))
+cor_range <- sprintf("%.3f", range(cor(x)[lower.tri(cor(x))]))
+n_no  <- colSums(w == "No")
+pct_water_latrine    <- round(100 * mean(w$protected_water_dry[w$has_latrine == "Yes"] == "Yes"), 1)
+pct_water_no_latrine <- round(100 * mean(w$protected_water_dry[w$has_latrine == "No"] == "Yes"), 1)
+kable(r, caption = "Phi correlations between the three WASH variables (coded Yes = 1).")
+```
+
+Pairwise correlations are `{r} cor_range[1]` to `{r} cor_range[2]`. These low values are partly a ceiling effect: when almost everyone answers "Yes", the correlation between two binary variables is mathematically capped near zero, so it is weak evidence that the variables are unrelated. The cross-tabs show a positive association. The odds ratios between the variables are about `{r} sprintf("%.1f", or_lat_water)` for latrine and protected water, `{r} sprintf("%.1f", or_lat_soap)` for latrine and soap, and `{r} sprintf("%.1f", or_soap_water)` for soap and protected water. For example, `{r} pct_water_latrine`% of households with a latrine have protected water, compared with `{r} pct_water_no_latrine`% of those without a latrine. Households lacking one feature are somewhat more likely to lack another, but this affects few households.
+
+## What this means
+
+- The WASH features are positively associated with each other, but almost every household has all three. Confounding depends on how strongly the other variable also relates to death, not only on how often it occurs, and with so few households in the "No" groups it is hard to separate confounding from noise.
+- Only `{r} n_no["has_latrine"]` households lack a latrine, `{r} n_no["handwash_soap"]` lack soap and `{r} n_no["protected_water_dry"]` lack protected water. The ORs for these groups depend on a handful of deaths, which explains the wide confidence intervals.
+- The shift in the protected water OR from `{r} f2(cv("Protected water (dry season)", "or_est_unadj"))` to `{r} f2(cv("Protected water (dry season)", "or_est_adj"))` in the mutually adjusted model could reflect confounding, sparse-data instability or both. The confidence intervals of the unadjusted and adjusted estimates overlap almost completely, so the data cannot tell these apart.
+- Calling each WASH variable a confounder of the others, or the adjusted OR an "independent direct effect", is too strong. These variables are co-exposures, possibly reflecting shared household characteristics. If one is on the causal path of another, the mutually adjusted OR is not the total effect of any single intervention.
+
+A cautious wording for reporting: WASH features are positively associated with each other, but almost all households have all three, so the groups without each feature are small and the mutually adjusted estimates are imprecise. After adjusting for the other WASH variables, the association with protected water attenuated (OR `{r} f2(cv("Protected water (dry season)", "or_est_unadj"))` to `{r} f2(cv("Protected water (dry season)", "or_est_adj"))`) but remained protective.
+
+# Limitations
+
+- Complete-case analysis. Models use `{r} nrow(e_core$model_df)` of `{r} nrow(nmr_wash)` live births and `{r} sum(e_core$model_df$y)` of `{r} sum(nmr_wash$neonatal_death_28d)` deaths, because some births have a missing WASH or covariate answer.
+- Few events. There are few deaths among households without each WASH feature, so many estimates are imprecise.
+- Twins were left out of these models. Twins is a strong outcome predictor, so omitting it may reduce precision and shift the ORs slightly.
+- Residual confounding. Wealth, maternal education, parity, antenatal visits, place of delivery and gestational age are not adjusted for.
+- Odds ratios are not risk ratios. With neonatal mortality at about 2% the OR approximates the RR, but absolute risks are not reported here.

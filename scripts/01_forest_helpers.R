@@ -166,7 +166,8 @@ forest_table_plot <- function(res, label_col = "label", facet_col = NULL,
     theme_minimal(base_size = base_size) +
     theme(
       panel.grid.minor = element_blank(),
-      axis.text.y = element_text(family = "mono", hjust = 0, size = rel(0.85))
+      axis.text.y = element_text(family = "mono", hjust = 0, size = rel(0.85), colour = "black"),
+      plot.title.position = "plot"
     )
 
   if (!is.null(facet_col)) {

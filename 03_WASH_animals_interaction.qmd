@@ -1,0 +1,98 @@
+---
+title: "Animals in the household: interaction with latrine and soap on neonatal mortality"
+execute:
+  echo: false
+  warning: false
+format:
+  html:
+    toc: true
+    embed-resources: true
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(knitr)
+invisible(capture.output(suppressMessages(source("scripts/Load_data.R"))))
+source("scripts/WASH_interaction_animals.R")
+ci <- function(e, l, h, d = 2) sprintf(paste0("%.", d, "f (%.", d, "f to %.", d, "f)"), e, l, h)
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+cnt_tab <- function(r) r$counts |> mutate(risk = pct(risk)) |> kable(col.names = c("Group", "Births", "Deaths", "Risk"))
+joint_tab <- function(r) r$joint |> mutate(`Estimate (95% CI)` = ci(est, lo, hi)) |>
+  select(Group = group, Model = model, `Estimate (95% CI)`) |> kable()
+int_tab <- function(r) {
+  m <- r$mult |> transmute(Model = model, `Multiplicative ratio (95% CI)` = ci(est, lo, hi), `p (mult.)` = sprintf("%.2f", p))
+  a <- r$reri |> transmute(Model = model, `RERI (95% CI)` = ci(RERI, lo, hi, 1), `p (RERI)` = sprintf("%.2f", p))
+  left_join(m, a, by = "Model") |> kable()
+}
+```
+
+## Methods
+
+Exploratory extension of the latrine and soap interaction analysis, cohort of live births, neonatal death within 28 days. Exposed levels are **no latrine**, **no soap** and **animals present in the household**; the reference is latrine present, soap present, no animals. Models are modified Poisson (robust variance) and log-binomial (aRR) with logistic regression (aOR) for comparison, adjusted for infant sex and folic acid. Multiplicative interaction is the product-term ratio; additive interaction is RERI from the four-category model with delta-method 95% CIs.
+
+- **Part 1:** latrine x soap, additionally adjusted for animals.
+- **Part 2:** animals x latrine and animals x soap, each a separate pairwise four-category model (sex and folic acid only; the third exposure is not adjusted for).
+- These are three additional interaction tests on a rare outcome, so treat them as exploratory and read estimates and CIs, not p-values. Survey data were downloaded from ODK Central at render time, so numbers can change as new data arrive.
+
+## Data checks: missing animal data
+
+```{r}
+miss |> kable(col.names = c("Step", "Births"), format.args = list(big.mark = ","))
+```
+
+Animal status is missing only for births that also lack latrine and soap answers (`{r} miss$n[miss$step == "Missing animals but latrine and soap answered"]` births have animals missing but both WASH answers present), so adding animals does not reduce the sample further. The analysis sample is `{r} format(nrow(dat), big.mark = ",")` births with `{r} sum(dat$y)` deaths (`{r} pct(mean(dat$y))`). Animals present: `{r} format(sum(dat$animals == "Yes"), big.mark = ",")` births (`{r} pct(mean(dat$animals == "Yes"))`).
+
+## Part 1: latrine x soap, adjusted for animals
+
+```{r}
+cnt_tab(res_lat_soap_adj)
+```
+
+```{r}
+joint_tab(res_lat_soap_adj)
+```
+
+```{r}
+int_tab(res_lat_soap_adj)
+```
+
+Animals present, adjusted for latrine, soap, sex and folic acid: aRR `{r} ci(animals_effect$est[1], animals_effect$lo[1], animals_effect$hi[1])` (modified Poisson).
+
+For comparison, the same sample without animals in the model gives a "neither" aRR of `{r} sprintf("%.1f", res_lat_soap_crude_adj$joint$est[3])` and RERI of `{r} sprintf("%.1f", res_lat_soap_crude_adj$reri$RERI[1])` (modified Poisson), versus `{r} sprintf("%.1f", res_lat_soap_adj$joint$est[3])` and `{r} sprintf("%.1f", res_lat_soap_adj$reri$RERI[1])` with animals adjusted.
+
+## Part 2a: animals x no latrine
+
+```{r}
+cnt_tab(res_animals_lat)
+```
+
+```{r}
+joint_tab(res_animals_lat)
+```
+
+```{r}
+int_tab(res_animals_lat)
+```
+
+## Part 2b: animals x no soap
+
+```{r}
+cnt_tab(res_animals_soap)
+```
+
+```{r}
+joint_tab(res_animals_soap)
+```
+
+```{r}
+int_tab(res_animals_soap)
+```
+
+## Caveats
+
+- Smallest cell sizes: animals x latrine `{r} res_animals_lat$min_cell` births (`{r} res_animals_lat$min_deaths` deaths); animals x soap `{r} res_animals_soap$min_cell` (`{r} res_animals_soap$min_deaths`); latrine x soap `{r} res_lat_soap_adj$min_cell` (`{r} res_lat_soap_adj$min_deaths`). Cells with few deaths give unstable estimates and wide CIs; a non-significant interaction is not evidence of none.
+- aOR and aRR diverge in high-risk cells where the rare-outcome approximation fails; prefer the aRR.
+- A three-way latrine x soap x animals model was not fitted because the cells would be too sparse.
+- Animals presence is a broad household-level measure (any animal versus none) and its biological pathway to neonatal mortality is unclear; interpret as association only. No clustering adjustment was possible.

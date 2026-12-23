@@ -62,12 +62,12 @@ All estimates are unadjusted and univariate, with many comparisons and no multip
 | Handwashing before feeding baby | 0.37 (0.22-0.61) |
 | Handwashing at all 3 critical times | 0.49 (0.27-0.82) |
 | Protected dry-season water source (vs unprotected) | 0.24 (0.12-0.54) |
-| Dry-season shallow well (vs borehole) | 6.06 (2.46-13.24) |
+| Dry-season shallow well (vs tap water) | 5.01 (2.06-10.76) |
 | Protected rainy-season water source | 0.85 (0.29-4.12) |
 | Animals in the household | 0.73 (0.47-1.13) |
 
 - Some groups are very small. The "no latrine" group has 111 infants, "water only" handwashing has 241, and several water-source categories have fewer than 100. Wide intervals and a few estimates with zero events reflect this.
-- The reference groups for the multi-category water source models are the largest category (tap water for rainy season, borehole for dry season).
+- The reference groups for the multi-category water source models are the largest category (currently tap water in both seasons; the dry-season choice is close to borehole and depends on the data).
 - Some categories had unestimable intervals and were dropped from the Wald plots (for example sanitiser, BCG and breastmilk as pre-lacteal items).
 
 ## Known limitations

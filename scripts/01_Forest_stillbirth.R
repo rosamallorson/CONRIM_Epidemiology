@@ -108,7 +108,7 @@ p_sb_forest <- ggplot(sb_plot_df, aes(x = rate, y = row_label)) +
   theme_minimal(base_size = 11) +
   theme(
     panel.grid.minor = element_blank(),
-    axis.text.y      = element_text(family = "mono", hjust = 0, size = rel(0.85)),
+    axis.text.y      = element_text(family = "mono", hjust = 0, size = rel(0.85), colour = "black"),
     strip.text.y     = element_text(angle = 0, face = "bold", hjust = 0),
     strip.background = element_rect(fill = "#F0F4F8", color = NA),
     panel.spacing.y  = unit(0.6, "lines")

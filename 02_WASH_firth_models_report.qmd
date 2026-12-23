@@ -1,0 +1,209 @@
+---
+title: "WASH, geography and neonatal mortality in Busoga: Firth logistic models"
+format:
+  html:
+    toc: true
+    embed-resources: true
+---
+
+::: {.callout-note}
+This report was generated using AI under general human direction. At the time of generation, the contents have not been comprehensively reviewed by a human analyst.
+
+<!--
+To indicate human review: Delete the line above about contents not being reviewed, and replace this comment with:
+The contents have been reviewed and validated by [Your Name], [Your Role] on [Date].
+-->
+:::
+
+```{r}
+#| label: load-packages
+#| include: false
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(purrr)
+library(tibble)
+library(ggplot2)
+library(knitr)
+library(logistf)
+```
+
+```{r}
+#| label: load-data
+#| include: false
+# Quarto renders from the folder of this file (the CONRIM project folder).
+# scripts/Load_data.R loads the survey data with the busoga package and builds nmr_wash.
+invisible(capture.output(suppressMessages(source("scripts/Load_data.R"))))
+source("scripts/forest_helpers.R")
+
+# Run an analysis script in its own environment without echoing its console output or
+# re-printing its plot (the plot is shown below from the returned environment).
+run_script <- function(path) {
+  e <- new.env()
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  invisible(capture.output(suppressMessages(source(path, local = e))))
+  e
+}
+
+e_core <- run_script("scripts/Firth_adjusted_WASH.R")
+e_sep  <- run_script("scripts/Firth_separate_WASH.R")
+e_geo  <- run_script("scripts/Firth_geography.R")
+```
+
+# Summary
+
+All models in this report use the same outcome and method:
+
+- **Outcome:** neonatal death by day 28 among live births (stillbirths excluded). There are `{r} nrow(nmr_wash)` live births with `{r} sum(nmr_wash$neonatal_death_28d)` neonatal deaths.
+- **Method:** Firth penalized logistic regression with profile-likelihood 95% confidence intervals. Firth's penalty keeps estimates finite when events are rare or a category has no deaths.
+- **Sample:** each section fits its models on a single shared complete-case sample, so odds ratios (ORs) are comparable within a section. Blank answers count as missing. The twins variable is blank for `{r} sum(nmr_wash$introduction_hh_twins == "")` live births, which is the main reason complete-case samples are smaller than the full data.
+- **Covariates:** twins and male infant sex are treated as outcome predictors, and folic acid uptake as a proxy confounder (for socioeconomic status or antenatal care access).
+
+The main points:
+
+1. In the first (mutually adjusted) WASH model, latrine, soap and dry-season protected water all stayed protective after adjustment.
+2. When each WASH exposure was fitted in its own model with only sex, twins and folic acid as covariates, the ORs barely moved from the unadjusted values. The larger changes in the first model came from adjusting for the other WASH variables.
+3. District and subcounty show little evidence of geographic differences, apart from two small subcounties with borderline results.
+4. The three WASH variables are only weakly correlated, because almost every household has all three. The estimates for households without WASH rest on very few households and deaths.
+
+# Core adjusted WASH model
+
+One Firth model contains latrine, soap for handwashing and dry-season protected water, plus infant sex, folic acid uptake and twins. Unadjusted ORs are fitted on the same complete-case sample (`{r} nrow(e_core$model_df)` births, `{r} sum(e_core$model_df$y)` deaths). The `crude_all` column is each exposure's unadjusted OR on all available data for that exposure.
+
+```{r}
+#| label: core-table
+e_core$or_table |>
+  select(Exposure = exposure, `Crude (all available)` = crude_all, Unadjusted = unadjusted,
+         `p (unadj.)` = p_unadjusted, Adjusted = adjusted, `p (adj.)` = p_adjusted,
+         `% change in OR` = pct_change_or) |>
+  kable(align = "lrrrrrr")
+```
+
+```{r}
+#| label: core-plot
+#| fig-width: 10
+#| fig-height: 6
+e_core$p_adj
+```
+
+Latrine, soap and protected water remain protective after adjustment, with confidence intervals that exclude 1. The ORs for latrine and protected water move about 55-60% toward the null, while soap changes by about 16%. Male sex and folic acid are essentially unchanged and borderline (p about 0.05-0.08). The OR for twins falls from 2.9 to 2.0 and its confidence interval now includes 1.
+
+## Why the unadjusted latrine OR differs from the all-data value
+
+The unadjusted latrine OR on the complete-case sample (0.15) differs from the value on all births with a latrine answer (0.20). Restricting to complete cases removes many births without a latrine, leaving only 71 no-latrine births and 8 deaths in the model sample, so the OR rests on few events. The `crude_all` column above is the better figure for comparison with other univariate outputs.
+
+## Interpreting a mutually adjusted model
+
+The latrine OR in this model is the odds ratio for latrine versus none, holding the other five variables fixed. Whether that is a confounder-adjusted estimate depends on the role of each variable:
+
+- **Soap and protected water** are other WASH exposures, probably driven by shared upstream causes such as wealth, education or location. If they lie on the causal path from latrine to death, adjusting for them removes part of latrine's effect. The ORs therefore describe each exposure's association independent of the others, not its total effect, and the coefficients for the other exposures should not be read as total effects (the "Table 2 fallacy").
+- **Sex and twins** predict death but are unlikely to cause latrine access, so they are not confounders. Adjusting for them can improve precision. Strong outcome predictors can also shift a logistic OR through non-collapsibility, even without confounding.
+- **Folic acid** may be a confounder if it reflects socioeconomic status or antenatal care access.
+- Wealth, maternal education, parity, antenatal visits and place of delivery are not in this model, so residual confounding is likely.
+
+# Separate adjusted WASH models
+
+To avoid adjusting WASH exposures for each other, three separate Firth models were fitted. Each has one WASH exposure plus infant sex, twins and folic acid. All use the same complete-case sample of `{r} nrow(e_sep$model_df)` births with `{r} sum(e_sep$model_df$y)` deaths (non-missing on all three WASH exposures and all covariates).
+
+```{r}
+#| label: separate-table
+e_sep$or_table |>
+  select(Exposure = exposure, `Unadjusted OR` = or_ci_Unadjusted, `p (unadj.)` = p.value_Unadjusted,
+         `Adjusted OR` = or_ci_Adjusted, `p (adj.)` = p.value_Adjusted) |>
+  kable(align = "lrrrr")
+```
+
+```{r}
+#| label: separate-plot
+#| fig-width: 10
+#| fig-height: 5
+e_sep$p_sep
+```
+
+Adjusting for sex, twins and folic acid changes the ORs very little (for example, latrine 0.15 to 0.16). In the mutually adjusted model, latrine and water moved to about 0.23 and 0.28. That shift therefore appears to come from adjusting for the other WASH variables, not from sex, twins or folic acid. This is an inference from comparing two models, not a direct test.
+
+# Geography models
+
+Two Firth models, one with district and one with subcounty, each adjusted for infant sex, twins and folic acid. District and subcounty are nested, so they are never in the same model. Both use the same complete-case sample of `{r} nrow(e_geo$model_df)` births with `{r} sum(e_geo$model_df$y)` deaths. The reference category is the largest one (Jinja City for district, Jinja North Division for subcounty).
+
+```{r}
+#| label: geography-table
+e_geo$or_table |>
+  select(Predictor = predictor, Level = level, n, Deaths = deaths,
+         `Unadjusted OR` = or_ci_Unadjusted, `p (unadj.)` = p.value_Unadjusted,
+         `Adjusted OR` = or_ci_Adjusted, `p (adj.)` = p.value_Adjusted) |>
+  kable(align = "llrrrrrr")
+```
+
+```{r}
+#| label: geography-plot
+#| fig-width: 11
+#| fig-height: 7
+e_geo$p_geo
+```
+
+The difference between the two districts is small and the confidence interval includes 1. Most subcounties are also compatible with 1. Buwenge Town Council (no deaths among 123 births) and Buyengo Town Council (2 deaths among 235 births) have lower ORs with confidence intervals that just exclude 1 (p about 0.04). The Buwenge Town Council OR comes entirely from Firth's penalty, since it has no deaths. With nine subcounty contrasts and 2 to 20 deaths per subcounty, these two borderline results could easily be chance. The covariates change the ORs very little.
+
+# Overlap between the WASH variables
+
+A statement was considered that the three WASH variables confound each other strongly, because households with clean water are much more likely to also have soap and a latrine. The cross-tabs and correlations below, on births with all three WASH answers, do not support a strong overlap.
+
+```{r}
+#| label: wash-overlap
+w <- nmr_wash |>
+  select(has_latrine, handwash_soap, protected_water_dry) |>
+  drop_na()
+x <- sapply(w, \(v) as.integer(v == "Yes"))
+```
+
+Of `{r} nrow(w)` live births with all three answered, `{r} round(100 * mean(x[, "has_latrine"]), 1)`% have a latrine, `{r} round(100 * mean(x[, "handwash_soap"]), 1)`% have soap and `{r} round(100 * mean(x[, "protected_water_dry"]), 1)`% have protected water in the dry season.
+
+```{r}
+#| label: wash-crosstabs
+bind_rows(
+  count(w, `Variable 1` = "Latrine", `Variable 2` = "Soap", v1 = has_latrine, v2 = handwash_soap),
+  count(w, `Variable 1` = "Latrine", `Variable 2` = "Protected water", v1 = has_latrine, v2 = protected_water_dry),
+  count(w, `Variable 1` = "Soap", `Variable 2` = "Protected water", v1 = handwash_soap, v2 = protected_water_dry)
+) |>
+  rename(`Variable 1 answer` = v1, `Variable 2 answer` = v2) |>
+  kable(align = "llllr")
+```
+
+```{r}
+#| label: wash-correlations
+r <- round(cor(x), 2)
+dimnames(r) <- list(c("Latrine", "Soap", "Protected water"), c("Latrine", "Soap", "Protected water"))
+kable(r, caption = "Phi correlations between the three WASH variables (coded Yes = 1).")
+```
+
+Pairwise correlations are 0.03 to 0.04. As an example, 98.0% of households with a latrine have protected water, compared with 94.8% of those without a latrine, which is a small gap.
+
+```{r}
+#| label: wash-combinations
+nmr_wash |>
+  select(has_latrine, handwash_soap, protected_water_dry, neonatal_death_28d) |>
+  drop_na() |>
+  group_by(Latrine = has_latrine, Soap = handwash_soap, `Protected water` = protected_water_dry) |>
+  summarise(n = n(), Deaths = sum(neonatal_death_28d), `Risk (%)` = round(100 * mean(neonatal_death_28d), 1),
+            .groups = "drop") |>
+  arrange(desc(n)) |>
+  kable(align = "lllrrr")
+```
+
+## What this means
+
+- Almost every household has all three WASH features, so there is little room for strong confounding between them.
+- Only 99 households lack a latrine, 235 lack soap and 135 lack protected water. The ORs for these groups depend on a handful of deaths, which explains the wide confidence intervals.
+- The shift in protected water's OR from 0.18 to 0.28 in the mutually adjusted model is therefore more likely sparse-data instability than real confounding. Its confidence intervals (0.09-0.40 and 0.13-0.74) overlap almost completely.
+- Calling each WASH variable a confounder of the others, or the adjusted OR an "independent direct effect", is too strong. These variables are co-exposures, possibly reflecting shared household characteristics. If one is on the causal path of another, the mutually adjusted OR is not the total effect of any single intervention.
+
+A cautious wording for reporting: after adjusting for the other WASH variables, the association with protected water attenuated (OR 0.18 to 0.28) but remained protective, suggesting some overlap between WASH exposures, possibly through shared household characteristics.
+
+# Limitations
+
+- Complete-case analysis. The twins variable is blank for about a third of live births (all from September 2025 onward), so models use between 3,066 and 3,176 of 4,907 births and 65 to 86 of 104 deaths. The reason for the blanks has not been confirmed.
+- Few events. There are few deaths among households without each WASH feature and in individual subcounties, so many estimates are imprecise.
+- Residual confounding. Wealth, maternal education, parity, antenatal visits, place of delivery and gestational age are not adjusted for.
+- Odds ratios are not risk ratios. With neonatal mortality at about 2% the OR approximates the RR, but absolute risks are not reported here.
+- Several subcounty contrasts were examined without correction for multiple comparisons.
