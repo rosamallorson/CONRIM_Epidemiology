@@ -1,3 +1,17 @@
+### Rendered HTML Reports
+**Scope:** Univariate models, multivariate models, interactions, DAGs, and geospatial analyses.
+
+* [01 - Stillbirth, Mortality, WASH in Busoga (26-11-15)](rosamallorson.github.io/CONRIM_Epidemiology/01_Stillbirth%2C%20mortality%2C%20WASH%20in%20Busoga%20committed%2026-11-15.html)
+* [01 - WASH Stillbirth & NMR Report](rosamallorson.github.io/CONRIM_Epidemiology/01_WASH_stillbirth_NMR_report.html)
+* [02 - WASH Firth Models Report](rosamallorson.github.io/CONRIM_Epidemiology/02_WASH_firth_models_report.html)
+* [02 - WASH Firth Models Report (No Twins)](rosamallorson.github.io/CONRIM_Epidemiology/02_WASH_firth_models_report_no_twins.html)
+* [03 - WASH Animals Interaction](rosamallorson.github.io/CONRIM_Epidemiology/03_WASH_animals_interaction.html)
+* [03 - WASH Latrine & Soap Interaction Explained](rosamallorson.github.io/CONRIM_Epidemiology/03_WASH_latrine_soap_interaction_explained.html)
+* [04 - DAG Variable Selection Chart](rosamallorson.github.io/CONRIM_Epidemiology/04_DAG_variable_selection_chart.html)
+* [04 - DAGs: 28-Day Mortality and Infection Symptoms](rosamallorson.github.io/CONRIM_Epidemiology/04_DAGs_28day_mortality_and_infection_symptoms.html)
+* [05 - CONRIM Wealth Mortality Summary](rosamallorson.github.io/CONRIM_Epidemiology/05_CONRIM_wealth_mortality_summary.html)
+
+
 # CONRIM_Epidemiology
 
 Stillbirth, 28-day neonatal mortality and household water, sanitation and hygiene (WASH) in Busoga (Jinja District, Uganda), from the CONRIM community surveillance data.
